@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "namecheap": {
+      "command": "node",
+      "args": ["./dist/index.js"],
+      "env": {
+        "NAMECHEAP_API_USER": "",
+        "NAMECHEAP_API_KEY": "",
+        "NAMECHEAP_USERNAME": "",
+        "NAMECHEAP_CLIENT_IP": "",
+        "NAMECHEAP_SANDBOX": "false",
+        "NAMECHEAP_ENABLE_GETLIST": "true",
+        "NAMECHEAP_ENABLE_CHECK": "true",
+        "NAMECHEAP_ENABLE_SETCUSTOM": "true"
+      }
+    }
+  }
+} 

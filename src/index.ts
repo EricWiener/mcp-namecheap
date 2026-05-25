@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import 'dotenv/config';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -8,7 +9,7 @@ import {
   Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { NamecheapClient } from './namecheap-client.js';
-import { NamecheapConfig, EnabledTools } from './types.js';
+import { NamecheapConfig, EnabledTools, DnsHostRecord } from './types.js';
 
 class NamecheapMCPServer {
   private server: Server;
@@ -41,7 +42,11 @@ class NamecheapMCPServer {
     this.enabledTools = {
       getList: process.env.NAMECHEAP_ENABLE_GETLIST !== 'false',
       check: process.env.NAMECHEAP_ENABLE_CHECK !== 'false',
-      setCustom: process.env.NAMECHEAP_ENABLE_SETCUSTOM !== 'false',
+      setCustom: process.env.NAMECHEAP_ENABLE_SETCUSTOM === 'true',
+      getHosts: process.env.NAMECHEAP_ENABLE_GETHOSTS !== 'false',
+      setHosts: process.env.NAMECHEAP_ENABLE_SETHOSTS === 'true',
+      upsertHost: process.env.NAMECHEAP_ENABLE_UPSERTHOST === 'true',
+      deleteHost: process.env.NAMECHEAP_ENABLE_DELETEHOST === 'true',
     };
 
     this.client = new NamecheapClient(config);
@@ -110,6 +115,161 @@ class NamecheapMCPServer {
         });
       }
 
+      if (this.enabledTools.getHosts) {
+        tools.push({
+          name: 'namecheap_get_dns_hosts',
+          description: 'Get Namecheap DNS host records for a domain',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              domain: {
+                type: 'string',
+                description: 'The domain name (e.g., "example.com")',
+              },
+            },
+            required: ['domain'],
+          },
+        });
+      }
+
+      if (this.enabledTools.upsertHost) {
+        tools.push({
+          name: 'namecheap_upsert_dns_host',
+          description: 'Add or update one DNS host record while preserving existing records',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              domain: {
+                type: 'string',
+                description: 'The domain name (e.g., "example.com")',
+              },
+              record: {
+                type: 'object',
+                properties: {
+                  name: {
+                    type: 'string',
+                    description: 'Host name, such as "@", "www", or "api"',
+                  },
+                  type: {
+                    type: 'string',
+                    enum: ['A', 'AAAA', 'ALIAS', 'CAA', 'CNAME', 'MX', 'MXE', 'NS', 'TXT', 'URL', 'URL301', 'FRAME'],
+                  },
+                  address: {
+                    type: 'string',
+                    description: 'Record value, such as an IP address, hostname, URL, or TXT value',
+                  },
+                  mxPref: {
+                    type: 'string',
+                    description: 'MX preference. Use for MX records.',
+                  },
+                  ttl: {
+                    type: 'string',
+                    description: 'TTL in seconds. Namecheap accepts 60 through 60000.',
+                  },
+                  emailType: {
+                    type: 'string',
+                    enum: ['MXE', 'MX', 'FWD', 'OX'],
+                  },
+                  flag: {
+                    type: 'string',
+                    description: 'CAA flag. Use for CAA records.',
+                  },
+                  tag: {
+                    type: 'string',
+                    enum: ['issue', 'issuewild', 'iodef'],
+                  },
+                },
+                required: ['name', 'type', 'address'],
+              },
+              replaceExisting: {
+                type: 'boolean',
+                description: 'When true, replace all existing records with the same name and type. Otherwise only replaces an exact name/type/address match.',
+              },
+            },
+            required: ['domain', 'record'],
+          },
+        });
+      }
+
+      if (this.enabledTools.deleteHost) {
+        tools.push({
+          name: 'namecheap_delete_dns_hosts',
+          description: 'Delete matching DNS host records while preserving non-matching records',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              domain: {
+                type: 'string',
+                description: 'The domain name (e.g., "example.com")',
+              },
+              filter: {
+                type: 'object',
+                properties: {
+                  name: {
+                    type: 'string',
+                    description: 'Host name to match, such as "@", "www", or "api"',
+                  },
+                  type: {
+                    type: 'string',
+                    enum: ['A', 'AAAA', 'ALIAS', 'CAA', 'CNAME', 'MX', 'MXE', 'NS', 'TXT', 'URL', 'URL301', 'FRAME'],
+                  },
+                  address: {
+                    type: 'string',
+                    description: 'Record value to match',
+                  },
+                },
+              },
+              confirmDelete: {
+                type: 'boolean',
+                description: 'Must be true to delete matching records.',
+              },
+            },
+            required: ['domain', 'filter', 'confirmDelete'],
+          },
+        });
+      }
+
+      if (this.enabledTools.setHosts) {
+        tools.push({
+          name: 'namecheap_set_dns_hosts',
+          description: 'Replace all DNS host records for a domain. Dangerous: omitted records are deleted.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              domain: {
+                type: 'string',
+                description: 'The domain name (e.g., "example.com")',
+              },
+              records: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    type: {
+                      type: 'string',
+                      enum: ['A', 'AAAA', 'ALIAS', 'CAA', 'CNAME', 'MX', 'MXE', 'NS', 'TXT', 'URL', 'URL301', 'FRAME'],
+                    },
+                    address: { type: 'string' },
+                    mxPref: { type: 'string' },
+                    ttl: { type: 'string' },
+                    emailType: { type: 'string', enum: ['MXE', 'MX', 'FWD', 'OX'] },
+                    flag: { type: 'string' },
+                    tag: { type: 'string', enum: ['issue', 'issuewild', 'iodef'] },
+                  },
+                  required: ['name', 'type', 'address'],
+                },
+              },
+              confirmOverwrite: {
+                type: 'boolean',
+                description: 'Must be true because Namecheap setHosts overwrites the complete zone.',
+              },
+            },
+            required: ['domain', 'records', 'confirmOverwrite'],
+          },
+        });
+      }
+
       return { tools };
     });
 
@@ -136,6 +296,30 @@ class NamecheapMCPServer {
             }
             return await this.handleSetCustomDns(args);
 
+          case 'namecheap_get_dns_hosts':
+            if (!this.enabledTools.getHosts) {
+              throw new Error('Get DNS hosts tool is disabled');
+            }
+            return await this.handleGetDnsHosts(args);
+
+          case 'namecheap_upsert_dns_host':
+            if (!this.enabledTools.upsertHost) {
+              throw new Error('Upsert DNS host tool is disabled');
+            }
+            return await this.handleUpsertDnsHost(args);
+
+          case 'namecheap_delete_dns_hosts':
+            if (!this.enabledTools.deleteHost) {
+              throw new Error('Delete DNS hosts tool is disabled');
+            }
+            return await this.handleDeleteDnsHosts(args);
+
+          case 'namecheap_set_dns_hosts':
+            if (!this.enabledTools.setHosts) {
+              throw new Error('Set DNS hosts tool is disabled');
+            }
+            return await this.handleSetDnsHosts(args);
+
           default:
             throw new Error(`Unknown tool: ${name}`);
         }
@@ -155,7 +339,7 @@ class NamecheapMCPServer {
 
   private async handleGetDomainList() {
     const domains = await this.client.getList();
-    
+
     return {
       content: [
         {
@@ -177,7 +361,7 @@ class NamecheapMCPServer {
     }
 
     const results = await this.client.check(args.domains);
-    
+
     return {
       content: [
         {
@@ -209,7 +393,7 @@ class NamecheapMCPServer {
     }
 
     const success = await this.client.setCustom(args.domain, args.nameservers);
-    
+
     return {
       content: [
         {
@@ -217,6 +401,143 @@ class NamecheapMCPServer {
           text: success
             ? `✅ Successfully set custom DNS for ${args.domain}\nNameservers: ${args.nameservers.join(', ')}`
             : `❌ Failed to set custom DNS for ${args.domain}`,
+        },
+      ],
+    };
+  }
+
+  private parseDnsHostRecord(record: any): DnsHostRecord {
+    if (!record || typeof record !== 'object') {
+      throw new Error('record must be an object');
+    }
+
+    if (!record.name || typeof record.name !== 'string') {
+      throw new Error('record.name must be a string');
+    }
+
+    if (!record.type || typeof record.type !== 'string') {
+      throw new Error('record.type must be a string');
+    }
+
+    if (!record.address || typeof record.address !== 'string') {
+      throw new Error('record.address must be a string');
+    }
+
+    return {
+      name: record.name,
+      type: record.type.toUpperCase() as DnsHostRecord['type'],
+      address: record.address,
+      mxPref: record.mxPref,
+      ttl: record.ttl,
+      emailType: record.emailType,
+      flag: record.flag,
+      tag: record.tag,
+    };
+  }
+
+  private formatDnsHostRecord(record: DnsHostRecord): string {
+    const extras = [
+      record.mxPref ? `MXPref=${record.mxPref}` : '',
+      record.ttl ? `TTL=${record.ttl}` : '',
+      record.emailType ? `EmailType=${record.emailType}` : '',
+      record.flag ? `Flag=${record.flag}` : '',
+      record.tag ? `Tag=${record.tag}` : '',
+    ].filter(Boolean);
+
+    return `- ${record.name} ${record.type} ${record.address}${extras.length ? ` (${extras.join(', ')})` : ''}`;
+  }
+
+  private async handleGetDnsHosts(args: any) {
+    if (!args.domain || typeof args.domain !== 'string') {
+      throw new Error('domain parameter must be a string');
+    }
+
+    const result = await this.client.getHosts(args.domain);
+    const records = result.hosts.length
+      ? result.hosts.map((record) => this.formatDnsHostRecord(record)).join('\n')
+      : 'No DNS host records found.';
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `DNS host records for ${result.domain}\nUsing Namecheap DNS: ${result.isUsingOurDns ? 'Yes' : 'No'}\n\n${records}`,
+        },
+      ],
+    };
+  }
+
+  private async handleUpsertDnsHost(args: any) {
+    if (!args.domain || typeof args.domain !== 'string') {
+      throw new Error('domain parameter must be a string');
+    }
+
+    const record = this.parseDnsHostRecord(args.record);
+    const records = await this.client.upsertHost(args.domain, record, args.replaceExisting === true);
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Updated DNS host records for ${args.domain}.\n\n${records.map((host) => this.formatDnsHostRecord(host)).join('\n')}`,
+        },
+      ],
+    };
+  }
+
+  private async handleDeleteDnsHosts(args: any) {
+    if (!args.domain || typeof args.domain !== 'string') {
+      throw new Error('domain parameter must be a string');
+    }
+
+    if (args.confirmDelete !== true) {
+      throw new Error('confirmDelete must be true to delete DNS host records');
+    }
+
+    if (!args.filter || typeof args.filter !== 'object') {
+      throw new Error('filter must be an object');
+    }
+
+    const records = await this.client.deleteHosts(args.domain, {
+      name: args.filter.name,
+      type: args.filter.type,
+      address: args.filter.address,
+    });
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Deleted matching DNS host records for ${args.domain}.\n\nRemaining records:\n${records.map((host) => this.formatDnsHostRecord(host)).join('\n')}`,
+        },
+      ],
+    };
+  }
+
+  private async handleSetDnsHosts(args: any) {
+    if (!args.domain || typeof args.domain !== 'string') {
+      throw new Error('domain parameter must be a string');
+    }
+
+    if (args.confirmOverwrite !== true) {
+      throw new Error('confirmOverwrite must be true because this replaces all DNS host records');
+    }
+
+    if (!Array.isArray(args.records)) {
+      throw new Error('records parameter must be an array');
+    }
+
+    const records: DnsHostRecord[] = args.records.map((record: any) => this.parseDnsHostRecord(record));
+    const current = await this.client.getHosts(args.domain);
+    const success = await this.client.setHosts(args.domain, records, current.emailType);
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: success
+            ? `Replaced DNS host records for ${args.domain}.\n\n${records.map((host) => this.formatDnsHostRecord(host)).join('\n')}`
+            : `Failed to replace DNS host records for ${args.domain}`,
         },
       ],
     };
@@ -230,4 +551,4 @@ class NamecheapMCPServer {
 }
 
 const server = new NamecheapMCPServer();
-server.run().catch(console.error); 
+server.run().catch(console.error);

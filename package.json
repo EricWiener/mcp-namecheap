@@ -9,12 +9,18 @@
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js"
   },
-  "keywords": ["mcp", "namecheap", "domains", "dns"],
+  "keywords": [
+    "mcp",
+    "namecheap",
+    "domains",
+    "dns"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^0.6.0",
-    "axios": "^1.7.2",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "axios": "^1.16.1",
+    "dotenv": "^17.4.2",
     "xml2js": "^0.6.2"
   },
   "devDependencies": {
@@ -23,4 +29,4 @@
     "tsx": "^4.7.0",
     "typescript": "^5.3.0"
   }
-} 
+}

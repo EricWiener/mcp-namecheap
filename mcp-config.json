@@ -11,8 +11,12 @@
         "NAMECHEAP_SANDBOX": "false",
         "NAMECHEAP_ENABLE_GETLIST": "true",
         "NAMECHEAP_ENABLE_CHECK": "true",
-        "NAMECHEAP_ENABLE_SETCUSTOM": "true"
+        "NAMECHEAP_ENABLE_SETCUSTOM": "false",
+        "NAMECHEAP_ENABLE_GETHOSTS": "true",
+        "NAMECHEAP_ENABLE_UPSERTHOST": "true",
+        "NAMECHEAP_ENABLE_DELETEHOST": "false",
+        "NAMECHEAP_ENABLE_SETHOSTS": "false"
       }
     }
   }
-} 
+}

@@ -8,7 +8,9 @@ I only added the functionality I use and I don't think it's a good idea to allow
 
 - **Get Domain List**: Retrieve all domains in your Namecheap account
 - **Check Domain Availability**: Check if domains are available for registration
-- **Set Custom DNS**: Configure custom nameservers for your domains
+- **Get DNS Hosts**: Retrieve host records for domains using Namecheap DNS
+- **Upsert DNS Host**: Add or update a host record while preserving the rest of the zone
+- **Set Custom DNS**: Configure custom nameservers for your domains (disabled by default)
 - **Configurable Tools**: Enable/disable specific tools to control what's available in Cursor
 
 ## Prerequisites
@@ -61,9 +63,13 @@ You can enable/disable specific tools by setting these environment variables:
 
 - `NAMECHEAP_ENABLE_GETLIST` - Enable domain list retrieval (default: true)
 - `NAMECHEAP_ENABLE_CHECK` - Enable domain availability checking (default: true)
-- `NAMECHEAP_ENABLE_SETCUSTOM` - Enable custom DNS configuration (default: true)
+- `NAMECHEAP_ENABLE_GETHOSTS` - Enable DNS host record retrieval (default: true)
+- `NAMECHEAP_ENABLE_UPSERTHOST` - Enable safe DNS host record upserts (default: false)
+- `NAMECHEAP_ENABLE_DELETEHOST` - Enable DNS host record deletion (default: false)
+- `NAMECHEAP_ENABLE_SETHOSTS` - Enable full-zone DNS host replacement (default: false)
+- `NAMECHEAP_ENABLE_SETCUSTOM` - Enable custom nameserver configuration (default: false)
 
-Set any of these to `false` to disable the corresponding tool.
+Set read tools to `false` to disable them. Set write tools to `true` only when you need them.
 
 ### Sandbox Mode
 
@@ -100,6 +106,36 @@ Sets custom nameservers for a domain. Note that services like URL forwarding, em
 - `domain` (string): The domain name (e.g., "example.com")
 - `nameservers` (array): Array of nameserver addresses (1-12 nameservers)
 
+#### 4. Get DNS Hosts (`namecheap_get_dns_hosts`)
+Returns DNS host records for a domain that uses Namecheap DNS.
+
+**Parameters**:
+- `domain` (string): The domain name (e.g., "example.com")
+
+#### 5. Upsert DNS Host (`namecheap_upsert_dns_host`)
+Adds or updates one DNS host record while preserving existing records. Internally this calls `getHosts`, modifies the record list, then calls `setHosts`.
+
+**Parameters**:
+- `domain` (string): The domain name (e.g., "example.com")
+- `record` (object): Host record with `name`, `type`, `address`, and optional `ttl`, `mxPref`, `emailType`, `flag`, or `tag`
+- `replaceExisting` (boolean): Replace all records with the same name and type when true
+
+#### 6. Delete DNS Hosts (`namecheap_delete_dns_hosts`)
+Deletes matching DNS host records while preserving non-matching records. Disabled by default.
+
+**Parameters**:
+- `domain` (string): The domain name (e.g., "example.com")
+- `filter` (object): Match by `name`, `type`, and/or `address`
+- `confirmDelete` (boolean): Must be `true`
+
+#### 7. Set DNS Hosts (`namecheap_set_dns_hosts`)
+Replaces the complete DNS host record list for a domain. Disabled by default because Namecheap deletes any omitted records when `setHosts` is called.
+
+**Parameters**:
+- `domain` (string): The domain name (e.g., "example.com")
+- `records` (array): Complete replacement record list
+- `confirmOverwrite` (boolean): Must be `true`
+
 ## MCP Client Configuration
 
 To use this server with an MCP client like Cursor, add the following to your MCP configuration:
@@ -114,7 +150,12 @@ To use this server with an MCP client like Cursor, add the following to your MCP
         "NAMECHEAP_API_USER": "your_api_username",
         "NAMECHEAP_API_KEY": "your_api_key",
         "NAMECHEAP_USERNAME": "your_namecheap_username",
-        "NAMECHEAP_CLIENT_IP": "your_whitelisted_ip_address"
+        "NAMECHEAP_CLIENT_IP": "your_whitelisted_ip_address",
+        "NAMECHEAP_ENABLE_GETHOSTS": "true",
+        "NAMECHEAP_ENABLE_UPSERTHOST": "true",
+        "NAMECHEAP_ENABLE_SETCUSTOM": "false",
+        "NAMECHEAP_ENABLE_DELETEHOST": "false",
+        "NAMECHEAP_ENABLE_SETHOSTS": "false"
       }
     }
   }
@@ -145,6 +186,8 @@ This server uses the following Namecheap API endpoints:
 - `namecheap.domains.getList` - Retrieve domain list
 - `namecheap.domains.check` - Check domain availability
 - `namecheap.domains.dns.setCustom` - Set custom nameservers
+- `namecheap.domains.dns.getHosts` - Retrieve DNS host records
+- `namecheap.domains.dns.setHosts` - Set DNS host records
 
 For more information, see the [Namecheap API documentation](https://www.namecheap.com/support/api/methods/).
 
@@ -164,7 +207,8 @@ The server includes comprehensive error handling for:
 - Keep your IP whitelist updated
 - Use environment variables for sensitive configuration
 - Consider using the sandbox environment for testing
+- Keep full-zone replacement and delete tools disabled unless needed
 
 ## License
 
-MIT 
+MIT
